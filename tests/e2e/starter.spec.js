@@ -67,6 +67,51 @@ test('wheel zoom can be enabled and disabled from the interface', async ({ page 
   await expect(span).toHaveValue(disabledSpan);
 });
 
+test('mobile zoom controls appear directly below the fractal', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+
+  const visualization = page.locator('.visualization');
+  const mobileActions = page.locator('.viewport-actions--mobile');
+  const desktopZoomButtons = page.locator('.viewport-zoom-button--desktop');
+  await expect(mobileActions).toBeVisible();
+  await expect(desktopZoomButtons.first()).toBeHidden();
+
+  const visualizationBox = await visualization.boundingBox();
+  const actionsBox = await mobileActions.boundingBox();
+  expect(actionsBox.y).toBeGreaterThanOrEqual(visualizationBox.y + visualizationBox.height);
+
+  await mobileActions.locator('[data-viewport-zoom="in"]').click();
+  await expect(page.locator('[data-viewport-span]')).toHaveValue('1.5');
+
+  await mobileActions.locator('[data-viewport-reset]').click();
+  await expect(page.locator('[data-viewport-span]')).toHaveValue('3');
+});
+
+test('center lines can be enabled and disabled from the interface', async ({ page }) => {
+  await page.goto('./');
+
+  const toggle = page.locator('[data-center-lines-enabled]');
+  const visualization = page.locator('.visualization');
+  await expect(toggle).toBeChecked();
+  await expect(visualization).not.toHaveClass(/center-lines-hidden/);
+
+  await toggle.uncheck();
+  await expect(visualization).toHaveClass(/center-lines-hidden/);
+  await expect.poll(async () => visualization.evaluate((element) => ({
+    horizontal: getComputedStyle(element, '::before').display,
+    vertical: getComputedStyle(element, '::after').display,
+  }))).toEqual({ horizontal: 'none', vertical: 'none' });
+
+  await toggle.check();
+  await expect(visualization).not.toHaveClass(/center-lines-hidden/);
+  await expect.poll(async () => visualization.evaluate((element) => ({
+    canvasZIndex: getComputedStyle(element.querySelector('[data-canvas-container]')).zIndex,
+    horizontalZIndex: getComputedStyle(element, '::before').zIndex,
+    verticalZIndex: getComputedStyle(element, '::after').zIndex,
+  }))).toEqual({ canvasZIndex: '0', horizontalZIndex: '1', verticalZIndex: '1' });
+});
+
 test('exports a PNG from the export dialog', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('[data-export-open]')).toBeEnabled();

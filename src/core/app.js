@@ -79,7 +79,7 @@ export class Application {
         this.#renderer?.setPalette?.(config.palette);
         this.#syncPaletteControls(config.palette.name);
       }
-      if (groups.some((group) => ['fractal', 'renderer', 'viewport'].includes(group))) {
+      if (groups.some((group) => ['fractal', 'renderer', 'viewport', 'interface'].includes(group))) {
         this.#syncControlPanel(config);
       }
       if (groups.includes('viewport') && this.#lifecycle.state === 'started') {
@@ -255,6 +255,7 @@ export class Application {
       const viewportCenterIm = this.#root.querySelector('[data-viewport-center-im]');
       const viewportSpan = this.#root.querySelector('[data-viewport-span]');
       const wheelZoomEnabled = this.#root.querySelector('[data-wheel-zoom-enabled]');
+      const centerLinesEnabled = this.#root.querySelector('[data-center-lines-enabled]');
 
       bind(fractalSelect, 'change', () => {
         const config = this.#stateManager.getConfig();
@@ -302,15 +303,19 @@ export class Application {
       bind(wheelZoomEnabled, 'change', () => {
         update({ interface: { wheelZoomEnabled: wheelZoomEnabled.checked } });
       });
+      bind(centerLinesEnabled, 'change', () => {
+        update({ interface: { showCenterLines: centerLinesEnabled.checked } });
+      });
       for (const button of this.#root.querySelectorAll('[data-viewport-zoom]')) {
         const handler = () => this.zoom(button.dataset.viewportZoom === 'in' ? 2 : 0.5);
         bind(button, 'click', handler);
       }
-      const resetButton = this.#root.querySelector('[data-viewport-reset]');
-      bind(resetButton, 'click', () => {
-        const defaults = this.#configManager.getDefaults().viewport;
-        update({ viewport: { centerRe: defaults.centerRe, centerIm: defaults.centerIm, verticalSpan: defaults.verticalSpan } });
-      });
+      for (const resetButton of this.#root.querySelectorAll('[data-viewport-reset]')) {
+        bind(resetButton, 'click', () => {
+          const defaults = this.#configManager.getDefaults().viewport;
+          update({ viewport: { centerRe: defaults.centerRe, centerIm: defaults.centerIm, verticalSpan: defaults.verticalSpan } });
+        });
+      }
 
       this.#controlCleanup = () => {
         for (const { element, event, handler } of bindings) element.removeEventListener(event, handler);
@@ -448,6 +453,10 @@ export class Application {
         const element = this.#root?.querySelector?.(selector);
         if (element) element.hidden = hidden;
       };
+      const setClass = (selector, className, enabled) => {
+        const element = this.#root?.querySelector?.(selector);
+        if (element) element.classList.toggle(className, enabled);
+      };
       const parameters = config.fractal.parameters;
       setValue('[data-fractal-select]', config.fractal.fractalId);
       setValue('[data-quality-select]', config.renderer.quality);
@@ -460,6 +469,8 @@ export class Application {
       setValue('[data-viewport-center-im]', config.viewport.centerIm);
       setValue('[data-viewport-span]', config.viewport.verticalSpan);
       setChecked('[data-wheel-zoom-enabled]', config.interface.wheelZoomEnabled);
+      setChecked('[data-center-lines-enabled]', config.interface.showCenterLines);
+      setClass('.visualization', 'center-lines-hidden', !config.interface.showCenterLines);
       setHidden('[data-julia-controls]', config.fractal.fractalId !== 'julia');
       setHidden('[data-multibrot-controls]', config.fractal.fractalId !== 'multibrot');
 

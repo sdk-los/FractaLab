@@ -32,7 +32,8 @@ const DEFAULT_STATE = {
     theme: 'dark',
     showStats: true,
     panelCollapsed: false,
-    wheelZoomEnabled: true
+    wheelZoomEnabled: true,
+    showCenterLines: true
   }
 };
 

@@ -54,14 +54,18 @@ const controls = `
       <input class="control-input" id="viewport-center-im" data-viewport-center-im type="number" step="0.001" value="0" />
       <label class="field-label" for="viewport-span">Высота области</label>
       <input class="control-input" id="viewport-span" data-viewport-span type="number" min="0.000000000000000000000000000000000000000000000000000001" step="any" value="3" />
-      <div class="viewport-actions">
-        <button class="compact-button" type="button" data-viewport-zoom="out">− Масштаб</button>
-        <button class="compact-button" type="button" data-viewport-zoom="in">+ Масштаб</button>
+      <div class="viewport-actions viewport-actions--desktop">
+        <button class="compact-button viewport-zoom-button--desktop" type="button" data-viewport-zoom="out">− Масштаб</button>
+        <button class="compact-button viewport-zoom-button--desktop" type="button" data-viewport-zoom="in">+ Масштаб</button>
         <button class="compact-button" type="button" data-viewport-reset>Сброс</button>
       </div>
       <label class="toggle-row" for="wheel-zoom-enabled">
         <input class="toggle-checkbox" id="wheel-zoom-enabled" data-wheel-zoom-enabled type="checkbox" checked />
         <span>Zoom колесом мыши</span>
+      </label>
+      <label class="toggle-row" for="center-lines-enabled">
+        <input class="toggle-checkbox" id="center-lines-enabled" data-center-lines-enabled type="checkbox" checked />
+        <span>Линии центра</span>
       </label>
     </div>
     <div class="control-group">
@@ -132,6 +136,11 @@ export function mountAppShell(root) {
             </div>
             <span class="canvas-coord canvas-coord--tl">RE −2.00 / IM +1.50</span>
             <span class="canvas-coord canvas-coord--br">RE +1.00 / IM −1.50</span>
+          </div>
+          <div class="viewport-actions viewport-actions--mobile" aria-label="Изменение масштаба">
+            <button class="compact-button" type="button" data-viewport-zoom="out">− Масштаб</button>
+            <button class="compact-button" type="button" data-viewport-zoom="in">+ Масштаб</button>
+            <button class="compact-button" type="button" data-viewport-reset>Сброс</button>
           </div>
           <footer class="workspace-footer"><span data-footer-center>ЦЕНТР −0.5 + 0i</span><span data-footer-scale>МАСШТАБ 1.00× &nbsp;·&nbsp; РАЗРЕШЕНИЕ —</span></footer>
         </section>

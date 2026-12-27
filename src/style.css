@@ -58,6 +58,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .field-label { display: block; margin: 9px 0 5px; color: var(--text-muted); font-size: 12px; }
 .control-subgroup[hidden] { display: none; }
 .viewport-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 5px; }
+.viewport-actions--mobile { display: none; }
 .toggle-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--text-secondary); font-size: 13px; cursor: pointer; }
 .toggle-checkbox { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .compact-button { min-height: 34px; padding: 5px 7px; border: 1px solid var(--border); border-radius: 7px; color: var(--text-secondary); background: var(--surface-raised); font-size: 12px; }
@@ -87,7 +88,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .view-badge[data-render-state='preview'], .view-badge[data-render-state='final'] { border-color: #326c5b; color: var(--accent); }
 .view-badge[data-render-state='error'] { border-color: #793e45; color: #ffabb5; }
 .visualization { position: relative; display: grid; flex: 1; min-height: 380px; place-items: center; overflow: hidden; border: 1px solid #202a37; border-radius: 10px; background-color: #0b1018; background-image: linear-gradient(#26313d26 1px, transparent 1px), linear-gradient(90deg, #26313d26 1px, transparent 1px), radial-gradient(ellipse at center, #17242c 0, #0b1018 65%); background-size: 44px 44px, 44px 44px, auto; }
-.canvas-container { position: absolute; inset: 0; touch-action: none; cursor: grab; user-select: none; }
+.canvas-container { position: absolute; z-index: 0; inset: 0; touch-action: none; cursor: grab; user-select: none; }
 .canvas-container.is-panning { cursor: grabbing; }
 .fractal-canvas { display: block; width: 100%; height: 100%; }
 .render-loading { position: absolute; z-index: 3; display: grid; width: min(260px, calc(100% - 32px)); grid-template-columns: 1fr auto; gap: 10px 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 9px; color: var(--text-secondary); background: #10151ef2; box-shadow: 0 12px 32px #0008; }
@@ -96,9 +97,10 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .render-progress { height: 4px; overflow: hidden; align-self: center; border-radius: 99px; background: #303a49; }
 .render-progress__fill { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width 120ms linear; }
 .render-loading__value { color: var(--text-muted); font: 11px var(--mono); }
-.visualization::before, .visualization::after { position: absolute; content: ''; background: #52616e38; }
+.visualization::before, .visualization::after { position: absolute; z-index: 1; content: ''; background: #52616e38; pointer-events: none; }
 .visualization::before { top: 50%; left: 0; right: 0; height: 1px; }
 .visualization::after { top: 0; bottom: 0; left: 50%; width: 1px; }
+.visualization.center-lines-hidden::before, .visualization.center-lines-hidden::after { display: none; }
 .canvas-coord { position: absolute; z-index: 1; color: #728191; font: 11px var(--mono); }
 .canvas-coord--tl { top: 13px; left: 14px; }.canvas-coord--br { right: 14px; bottom: 13px; }
 .workspace-footer { display: flex; justify-content: space-between; gap: 12px; padding-top: 13px; color: var(--text-muted); font: 11px var(--mono); }
@@ -216,6 +218,8 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
   .app-layout { display: flex; flex-direction: column; }
   .workspace { order: 0; min-height: 500px; padding: 17px 14px; }
   .visualization { min-height: 340px; }
+  .viewport-actions--mobile { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; }
+  .viewport-actions--desktop { display: none; }
   .control-panel { padding: 17px 16px; border-right: 0; border-left: 0; border-top: 1px solid var(--border); }
   .control-panel--left { order: 1; }
   .control-panel--right { order: 2; display: block; }

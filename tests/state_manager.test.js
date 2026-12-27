@@ -34,6 +34,7 @@ describe('StateManager', () => {
     expect(() => manager.update({ viewport: { centerRe: Number.NaN } })).toThrow();
     expect(() => manager.update({ renderer: { engine: 'unknown' } })).toThrow();
     expect(() => manager.update({ interface: { showStats: 'yes' } })).toThrow();
+    expect(() => manager.update({ interface: { showCenterLines: 'yes' } })).toThrow();
     expect(() => manager.update({ viewport: { typo: 1 } })).toThrow();
     expect(() => manager.update({ fractal: { parameters: { c: { re: Number.POSITIVE_INFINITY } } } })).toThrow();
     expect(() => manager.update({ unknown: {} })).toThrow();
