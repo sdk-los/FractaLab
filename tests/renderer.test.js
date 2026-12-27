@@ -23,6 +23,7 @@ function createEngine(frame) {
     initialize: vi.fn(async () => {}),
     cancel: vi.fn(async () => true),
     dispose: vi.fn(async () => {}),
+    setPalette: vi.fn(),
     render: vi.fn(async (request, callbacks) => {
       const currentFrame = { ...frame, renderId: request.renderId };
       callbacks.onFrame(currentFrame);
@@ -133,6 +134,10 @@ describe('Renderer', () => {
     renderer.setPalette({ name: 'fire', offset: 0, saturation: 1, brightness: 1, invert: false });
 
     expect(engine.render).toHaveBeenCalledOnce();
+    expect(engine.setPalette).toHaveBeenCalledWith(
+      { name: 'fire', offset: 0, saturation: 1, brightness: 1, invert: false },
+      renderer.paletteManager,
+    );
     expect(canvasManager.context.putImageData).toHaveBeenCalledTimes(2);
   });
 

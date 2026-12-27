@@ -68,6 +68,9 @@ export class Renderer {
 
   setPalette(config) {
     this.#paletteConfig = this.#paletteManager.validateConfig(config);
+    if (this.#initialized && typeof this.#engine.setPalette === 'function') {
+      this.#engine.setPalette(this.#paletteConfig, this.#paletteManager);
+    }
     if (this.#initialized && this.#lastFrame) this.#drawFrame(this.#lastFrame, this.#lastFrame.renderId);
     else if (this.#initialized) {
       for (const frame of this.#tileFrames.values()) this.#drawFrame(frame, frame.renderId);
