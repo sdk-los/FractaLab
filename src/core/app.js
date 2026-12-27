@@ -3,7 +3,6 @@ import { StateManager } from './state_manager.js';
 import { ConfigManager } from './config_manager.js';
 import { EventBus } from './event_bus.js';
 import { mountAppShell } from '../ui/app_shell.js';
-import { CpuEngine } from '../engines/cpu/cpu_engine.js';
 import { RenderIdGenerator } from '../engines/render_contract.js';
 import { CanvasManager } from '../rendering/canvas_manager.js';
 import { Renderer } from '../rendering/renderer.js';
@@ -15,6 +14,7 @@ import { PresetManager } from '../features/presets/preset_manager.js';
 import { IndexedDBAdapter } from '../storage/indexed_db.js';
 import { StorageManager } from '../storage/storage_manager.js';
 import { ExportManager } from '../features/export/export_manager.js';
+import { EngineManager } from '../engines/engine_manager.js';
 
 /** Application Core entry point. Features register their resources here as they are added. */
 export class Application {
@@ -39,6 +39,7 @@ export class Application {
   #presetManager;
   #exportManager;
   #exportCleanup;
+  #engineManager;
 
   constructor({
     root = globalThis.document?.querySelector('#app'),
@@ -52,6 +53,7 @@ export class Application {
     urlStateManager,
     presetManager,
     exportManager,
+    engineManager,
   } = {}) {
     this.#root = root;
     this.#stateManager = stateManager ?? new StateManager(initialState);
@@ -67,6 +69,7 @@ export class Application {
       storageManager: new StorageManager({ adapter: new IndexedDBAdapter() }),
     });
     this.#exportManager = exportManager;
+    this.#engineManager = engineManager;
     this.#zoomController = new ZoomController({ stateManager: this.#stateManager });
     this.#panController = new PanController({ stateManager: this.#stateManager });
     this.#unsubscribeState = this.#stateManager.subscribe((config, previous, version) => {
@@ -120,6 +123,10 @@ export class Application {
     return this.#presetManager;
   }
 
+  get engineManager() {
+    return this.#engineManager;
+  }
+
   async updateConfig(patch) {
     return this.#configManager.update(patch);
   }
@@ -148,7 +155,10 @@ export class Application {
     if (!this.#renderer) {
       const container = this.#root.querySelector('[data-canvas-container]');
       const canvasManager = new CanvasManager({ container });
-      this.#renderer = new Renderer({ engine: new CpuEngine(), canvasManager });
+      this.#engineManager ??= new EngineManager({
+        canvasProvider: () => canvasManager.canvas,
+      });
+      this.#renderer = new Renderer({ engine: this.#engineManager, canvasManager });
     }
     await this.#renderer.initialize();
     this.#renderer.setPalette?.(this.#stateManager.getConfig().palette);
@@ -247,6 +257,7 @@ export class Application {
       };
       const fractalSelect = this.#root.querySelector('[data-fractal-select]');
       const qualitySelect = this.#root.querySelector('[data-quality-select]');
+      const engineSelect = this.#root.querySelector('[data-engine-select]');
       const iterationsInput = this.#root.querySelector('[data-iterations-input]');
       const juliaCRe = this.#root.querySelector('[data-julia-c-re]');
       const juliaCIm = this.#root.querySelector('[data-julia-c-im]');
@@ -268,6 +279,7 @@ export class Application {
         update({ fractal: { fractalId: fractalSelect.value, parameters } });
       });
       bind(qualitySelect, 'change', () => update({ renderer: { quality: qualitySelect.value } }));
+      bind(engineSelect, 'change', () => update({ renderer: { engine: engineSelect.value } }));
       bind(iterationsInput, 'input', () => {
         const value = iterationsInput.valueAsNumber;
         if (Number.isFinite(value)) update({ fractal: { maxIterations: value } });
@@ -460,6 +472,7 @@ export class Application {
       const parameters = config.fractal.parameters;
       setValue('[data-fractal-select]', config.fractal.fractalId);
       setValue('[data-quality-select]', config.renderer.quality);
+      setValue('[data-engine-select]', config.renderer.engine);
       setValue('[data-iterations-input]', config.fractal.maxIterations);
       setText('[data-iterations-value]', String(config.fractal.maxIterations));
       setValue('[data-julia-c-re]', parameters.cRe ?? -0.8);
@@ -486,8 +499,11 @@ export class Application {
       setText('[data-info-center-re]', config.viewport.centerRe.toFixed(6));
       setText('[data-info-center-im]', config.viewport.centerIm.toFixed(6));
       setText('[data-info-span]', config.viewport.verticalSpan.toFixed(6));
-      setText('[data-info-engine]', config.renderer.engine === 'auto' ? 'CPU · AUTO' : config.renderer.engine.toUpperCase());
-      setText('[data-info-engine-status]', config.renderer.engine === 'auto' ? 'CPU fallback активен' : 'CPU доступен');
+      const currentEngineId = this.#engineManager?.getCurrentEngineId?.() ?? config.renderer.engine;
+      setText('[data-info-engine]', config.renderer.engine === 'auto'
+        ? `${currentEngineId.toUpperCase()} · AUTO`
+        : currentEngineId.toUpperCase());
+      setText('[data-info-engine-status]', `${currentEngineId.toUpperCase()} доступен`);
       setText('[data-info-quality]', { low: 'Быстрое', medium: 'Стандартное', high: 'Высокое' }[config.renderer.quality]);
       setText('[data-footer-center]', `ЦЕНТР ${config.viewport.centerRe.toPrecision(6)} ${config.viewport.centerIm >= 0 ? '+' : '−'} ${Math.abs(config.viewport.centerIm).toPrecision(6)}i`);
       setText('[data-footer-scale]', `МАСШТАБ ${(3 / config.viewport.verticalSpan).toFixed(2)}× · РАЗРЕШЕНИЕ —`);
@@ -496,6 +512,10 @@ export class Application {
   async #renderCurrent() {
     try {
       const config = this.#stateManager.getConfig();
+      const precisionMode = config.precision.mode === 'double-double'
+        ? 'high'
+        : config.precision.mode === 'perturbation' ? 'deep' : 'standard';
+      await this.#engineManager?.selectEngine?.(config.renderer.engine, { precisionMode });
       const container = this.#root.querySelector('[data-canvas-container]');
       const bounds = container?.getBoundingClientRect?.();
       const cssWidth = bounds?.width || container?.clientWidth;
@@ -506,7 +526,6 @@ export class Application {
       const finalTarget = this.#renderer.resize(cssWidth, cssHeight, config.renderer.renderScale);
       const previewTarget = this.#renderer.resize(cssWidth, cssHeight, config.renderer.renderScale * Application.#PREVIEW_SCALE);
       const quality = config.renderer.quality === 'medium' ? 'normal' : config.renderer.quality;
-      const precisionMode = config.precision.mode === 'double-double' ? 'high' : config.precision.mode === 'perturbation' ? 'deep' : 'standard';
       const baseRequest = {
         renderId: this.#renderIdGenerator.next(),
         fractalId: config.fractal.fractalId,

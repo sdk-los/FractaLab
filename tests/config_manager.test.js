@@ -156,4 +156,57 @@ describe('Application progressive rendering', () => {
     expect(notification.textContent).toBe('Ошибка рендеринга: Worker unavailable');
     await app.dispose();
   });
+
+  it('does not switch engines after a manually selected engine fails', async () => {
+    const badge = { dataset: {}, textContent: '' };
+    const container = {
+      clientWidth: 800,
+      clientHeight: 600,
+      getBoundingClientRect: () => ({ width: 800, height: 600 }),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    const root = {
+      innerHTML: '',
+      querySelector(selector) {
+        if (selector === '[data-canvas-container]') return container;
+        if (selector === '[data-render-status]') return badge;
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+    };
+    const renderer = {
+      initialize: vi.fn(async () => {}),
+      dispose: vi.fn(async () => {}),
+      setPalette: vi.fn(),
+      resize: vi.fn(),
+      render: vi.fn(),
+    };
+    const engineManager = {
+      selectEngine: vi.fn(async () => {
+        const error = new Error('WebGL2 context is unavailable.');
+        error.code = 'ENGINE_UNAVAILABLE';
+        throw error;
+      }),
+    };
+    const app = new Application({
+      root,
+      renderer,
+      engineManager,
+      initialState: { renderer: { engine: 'webgl2' } },
+    });
+
+    await app.initialize();
+    await expect(app.start()).rejects.toThrow('WebGL2 context is unavailable.');
+
+    expect(engineManager.selectEngine).toHaveBeenCalledOnce();
+    expect(engineManager.selectEngine).toHaveBeenCalledWith(
+      'webgl2',
+      { precisionMode: 'standard' },
+    );
+    expect(renderer.render).not.toHaveBeenCalled();
+    await app.dispose();
+  });
 });

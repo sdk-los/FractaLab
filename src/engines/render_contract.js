@@ -120,10 +120,20 @@ export function validateCapabilities(value) {
   if (capabilities.cancellation !== undefined && !['none', 'request', 'batch', 'immediate'].includes(capabilities.cancellation)) {
     throw new RangeError('capabilities.cancellation has an unsupported value.');
   }
+  if (capabilities.precisionModes !== undefined) {
+    if (!Array.isArray(capabilities.precisionModes)
+        || capabilities.precisionModes.some((mode) => !['standard', 'high', 'deep'].includes(mode))) {
+      throw new RangeError('capabilities.precisionModes has an unsupported value.');
+    }
+  }
   for (const field of ['maxWidth', 'maxHeight', 'maxPixels', 'maxIterations']) {
     if (limits[field] !== undefined && (!Number.isSafeInteger(limits[field]) || limits[field] < 1)) throw new RangeError(`capabilities.limits.${field} must be a positive safe integer.`);
   }
-  return Object.freeze({ id: value.id, available: value.available, capabilities: Object.freeze({ ...capabilities }), limits: Object.freeze({ ...limits }) });
+  const normalizedCapabilities = {
+    ...capabilities,
+    precisionModes: Object.freeze(capabilities.precisionModes ? [...capabilities.precisionModes] : ['standard']),
+  };
+  return Object.freeze({ id: value.id, available: value.available, capabilities: Object.freeze(normalizedCapabilities), limits: Object.freeze({ ...limits }) });
 }
 
 /** Create an engine failure that preserves a stable machine-readable code and cause. */

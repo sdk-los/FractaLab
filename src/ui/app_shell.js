@@ -31,6 +31,17 @@ const controls = `
       </div>
     </div>
     <div class="control-group">
+      <label class="control-label" for="engine-select">Вычислительный движок</label>
+      <div class="select-shell">
+        <select class="control-select" id="engine-select" data-engine-select>
+          <option value="auto">Автоматически</option>
+          <option value="webgpu">WebGPU</option>
+          <option value="webgl2">WebGL2</option>
+          <option value="cpu">CPU</option>
+        </select>
+      </div>
+    </div>
+    <div class="control-group">
       <label class="control-label" for="iterations-input"><span>Итерации</span><output class="control-value" data-iterations-value for="iterations-input">500</output></label>
       <input class="control-range" id="iterations-input" data-iterations-input type="range" min="100" max="10000" step="50" value="500" />
       <div class="range-scale"><span>100</span><span>5 000</span><span>10 000</span></div>
