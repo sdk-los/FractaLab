@@ -1,5 +1,39 @@
 import { EngineError } from '../engine_interface.js';
 
+const GPU_LIMIT_NAMES = Object.freeze([
+  'maxTextureDimension1D',
+  'maxTextureDimension2D',
+  'maxTextureDimension3D',
+  'maxTextureArrayLayers',
+  'maxBindGroups',
+  'maxBindGroupsPlusVertexBuffers',
+  'maxBindingsPerBindGroup',
+  'maxDynamicUniformBuffersPerPipelineLayout',
+  'maxDynamicStorageBuffersPerPipelineLayout',
+  'maxSampledTexturesPerShaderStage',
+  'maxSamplersPerShaderStage',
+  'maxStorageBuffersPerShaderStage',
+  'maxStorageTexturesPerShaderStage',
+  'maxUniformBuffersPerShaderStage',
+  'maxUniformBufferBindingSize',
+  'maxStorageBufferBindingSize',
+  'minUniformBufferOffsetAlignment',
+  'minStorageBufferOffsetAlignment',
+  'maxVertexBuffers',
+  'maxBufferSize',
+  'maxVertexAttributes',
+  'maxVertexBufferArrayStride',
+  'maxInterStageShaderVariables',
+  'maxColorAttachments',
+  'maxColorAttachmentBytesPerSample',
+  'maxComputeWorkgroupStorageSize',
+  'maxComputeInvocationsPerWorkgroup',
+  'maxComputeWorkgroupSizeX',
+  'maxComputeWorkgroupSizeY',
+  'maxComputeWorkgroupSizeZ',
+  'maxComputeWorkgroupsPerDimension',
+]);
+
 /** Owns WebGPU adapter/device acquisition and device-loss handling. */
 export class WebGPUDeviceManager {
   #gpu;
@@ -69,6 +103,15 @@ export class WebGPUDeviceManager {
 
     this.#adapter = adapter;
     this.#device = device;
+    if (typeof device.addEventListener === 'function') {
+      device.addEventListener('uncapturederror', (event) => {
+        console.error('[FractaLab:engine] WebGPU uncaptured error:', event.error);
+      });
+    } else {
+      device.onuncapturederror = (event) => {
+        console.error('[FractaLab:engine] WebGPU uncaptured error:', event.error);
+      };
+    }
     this.#attachDeviceLoss(device);
     this.#initialized = true;
     return this;
@@ -83,7 +126,13 @@ export class WebGPUDeviceManager {
   }
 
   getLimits() {
-    return this.#device?.limits ? { ...this.#device.limits } : {};
+    if (!this.#device?.limits) return {};
+    const limits = {};
+    for (const name of GPU_LIMIT_NAMES) {
+      const value = this.#device.limits[name];
+      if (value !== undefined) limits[name] = value;
+    }
+    return limits;
   }
 
   isAvailable() {

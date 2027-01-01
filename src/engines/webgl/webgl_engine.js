@@ -2,7 +2,7 @@ import fullscreenVertex from './shaders/fullscreen.vert.glsl?raw';
 import fractalFragment from './shaders/fractals.frag.glsl?raw';
 import paletteFragment from './shaders/palette.frag.glsl?raw';
 import { EngineError, EngineInterface } from '../engine_interface.js';
-import { createRenderResult, validateRenderRequest } from '../render_contract.js';
+import { createRenderResult, RENDER_FRAME_SCHEMA, validateRenderRequest } from '../render_contract.js';
 import { PaletteManager } from '../../palettes/palette_manager.js';
 import { WebGLResourceManager } from './resource_manager.js';
 import { WebGLShaderManager } from './shader_manager.js';
@@ -75,6 +75,7 @@ export class WebGL2Engine extends EngineInterface {
     this.#attachContextListeners();
     try {
       this.#checkContext(gl);
+      gl.getExtension?.('EXT_color_buffer_float');
       this.#limits = this.#readLimits(gl);
       this.#resourceManager ??= new WebGLResourceManager(gl);
       this.#shaderManager ??= new WebGLShaderManager(gl);
@@ -153,9 +154,17 @@ export class WebGL2Engine extends EngineInterface {
       this.#resizeFieldTexture(gl, width, height);
       this.#drawMathPass(gl, request, maxIterations, escapeRadius, fractalParameters);
       this.#drawPalettePass(gl, width, height);
+      const frame = decodeField(
+        request.renderId,
+        request.fractalId,
+        width,
+        height,
+        this.#readField(gl, width, height),
+      );
       this.#lastWidth = width;
       this.#lastHeight = height;
       gl.flush?.();
+      callbacks.onFrame?.(frame);
       callbacks.onProgress?.({
         renderId: request.renderId,
         completedPixels: width * height,
@@ -164,6 +173,7 @@ export class WebGL2Engine extends EngineInterface {
       });
       return createRenderResult(request.renderId, 'completed', {
         duration: elapsed(startedAt),
+        frame,
         metadata: { engine: 'webgl2', width, height },
         stats: { completedPixels: width * height },
       });
@@ -182,7 +192,9 @@ export class WebGL2Engine extends EngineInterface {
   }
 
   async cancel(_renderId) {
-    throw new EngineError('WebGL2 cancellation is not implemented yet.', { code: 'NOT_IMPLEMENTED', engineId: 'webgl2' });
+    // WebGL2 renders synchronously, so there is no in-flight work to cancel.
+    // Report "not cancelled" instead of throwing so the renderer can start a new frame.
+    return false;
   }
 
   setPalette(config, paletteManager = this.#paletteManager) {
@@ -211,12 +223,25 @@ export class WebGL2Engine extends EngineInterface {
 
   #acquireContext() {
     if (this.#context) return this.#context;
-    if (!this.#canvas || typeof this.#canvas.getContext !== 'function') {
-      throw new EngineError('A canvas with getContext() is required for WebGL2.', { code: 'CONTEXT_UNAVAILABLE', engineId: 'webgl2' });
+    if (this.#canvas && typeof this.#canvas.getContext === 'function') {
+      const context = this.#canvas.getContext('webgl2');
+      if (context) return context;
     }
-    const context = this.#canvas.getContext('webgl2');
-    if (!context) throw new EngineError('WebGL2 context is unavailable.', { code: 'CONTEXT_UNAVAILABLE', engineId: 'webgl2' });
+    const offscreen = globalThis.document?.createElement?.('canvas');
+    const context = offscreen?.getContext?.('webgl2');
+    if (!context) {
+      throw new EngineError('WebGL2 context is unavailable.', { code: 'CONTEXT_UNAVAILABLE', engineId: 'webgl2' });
+    }
+    this.#canvas = offscreen;
     return context;
+  }
+
+  #readField(gl, width, height) {
+    const field = new Float32Array(width * height * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.#framebuffer);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.FLOAT, field);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return field;
   }
 
   #checkContext(gl) {
@@ -478,6 +503,29 @@ function positiveParameter(gl, parameter, fallback) {
 
 function positiveValue(value, fallback) {
   return Number.isSafeInteger(value) && value > 0 ? value : fallback;
+}
+
+function decodeField(renderId, fractalId, width, height, field) {
+  const count = width * height;
+  const iteration = new Uint32Array(count);
+  const smoothIteration = new Float32Array(count);
+  const status = new Uint8Array(count);
+  const rootIndex = new Uint8Array(count);
+  for (let row = 0; row < height; row += 1) {
+    const sourceRow = height - 1 - row;
+    for (let column = 0; column < width; column += 1) {
+      const index = row * width + column;
+      const offset = (sourceRow * width + column) * 4;
+      const smooth = field[offset];
+      smoothIteration[index] = smooth;
+      iteration[index] = Number.isFinite(smooth) && smooth > 0 ? Math.floor(smooth) : 0;
+      status[index] = Math.round(field[offset + 1]);
+      rootIndex[index] = Math.round(field[offset + 2]);
+    }
+  }
+  const data = { iteration, smoothIteration, status };
+  if (fractalId === 'newton') data.rootIndex = rootIndex;
+  return { schema: RENDER_FRAME_SCHEMA, renderId, width, height, data };
 }
 
 function elapsed(startedAt) {

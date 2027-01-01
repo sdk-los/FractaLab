@@ -135,7 +135,7 @@ function fakeComputeGpu(width, height, maxIterations, escapeRadius, {
         },
       };
       calls.buffers.push(buffer);
-      if (descriptor.usage === 33) {
+      if (descriptor.usage === 9) {
         buffer.mapAsync = async () => {};
         buffer.getMappedRange = () => descriptor.size === outputSize ? mapped : paletteMapped;
         buffer.unmap = () => {};

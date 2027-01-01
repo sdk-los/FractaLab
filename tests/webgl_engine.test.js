@@ -124,6 +124,10 @@ class FakeWebGL2 {
   framebufferTexture2D(...args) { this.framebufferAttachments.push(args); }
   checkFramebufferStatus() { return this.FRAMEBUFFER_COMPLETE; }
   activeTexture(unit) { this.activeTextureUnit = unit; }
+  readPixels(x, y, width, height, format, type, pixels) {
+    this.readPixelsArgs = [x, y, width, height, format, type];
+    if (pixels && typeof pixels.fill === 'function') pixels.fill(0);
+  }
   uniform3f(name, x, y, z) { this.uniforms[name] = [x, y, z]; }
   useProgram(program) { this.usedPrograms.push(program); }
   drawArrays(...args) {

@@ -21,10 +21,15 @@ const FRACTAL_IDS = Object.freeze({
 });
 const GPU_BUFFER_USAGE = Object.freeze({
   mapRead: 1,
-  uniform: 2,
+  mapWrite: 2,
   copySrc: 4,
-  storage: 8,
-  copyDst: 32,
+  copyDst: 8,
+  index: 16,
+  vertex: 32,
+  uniform: 64,
+  storage: 128,
+  indirect: 256,
+  queryResolve: 512,
 });
 const GPU_TEXTURE_USAGE = Object.freeze({
   copyDst: 2,
@@ -325,10 +330,10 @@ export class WebGPUEngine extends EngineInterface {
   }
 
   async cancel(_renderId) {
-    throw new EngineError('WebGPU cancellation is not implemented yet.', {
-      code: 'NOT_IMPLEMENTED',
-      engineId: 'webgpu',
-    });
+    // The WebGPU engine submits a single command buffer and waits for its readback,
+    // so there is no in-flight work to cancel. Report "not cancelled" instead of
+    // throwing so the renderer can start a new frame while one is still finishing.
+    return false;
   }
 
   setPalette(config, paletteManager = this.#paletteManager) {
